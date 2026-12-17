@@ -1,0 +1,1313 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Karaoke 學唱歌 MVP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f2f8; --surface:#ffffff; --surface2:#eceaf4; --ink:#1a1626; --muted:#5d5872;
+    --line:#ddd9ec; --pink:#e91e7f; --pink-ink:#ffffff; --cyan:#0077b6; --amber:#b25e00;
+    --stage:#14101f; --chip:#f0eef8; --shadow:0 10px 30px rgba(26,16,60,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0a13; --surface:#171324; --surface2:#201a33; --ink:#f4f1ff; --muted:#a79fc0;
+      --line:#2c2547; --pink:#ff2e88; --cyan:#38c6f4; --amber:#ffb454;
+      --stage:#000000; --chip:#241d3d; --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 16px 32px}
+
+  /* ---------- 頂部固定輸入列 ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:50;background:var(--bg);
+    border-bottom:1px solid var(--line);
+    padding:10px 16px;
+  }
+  .topbar-inner{max-width:1180px;margin:0 auto}
+  .searchbar{
+    display:flex;gap:10px;align-items:stretch;
+    background:var(--surface);border:1.5px solid var(--line);border-radius:18px;
+    padding:8px;box-shadow:var(--shadow);
+  }
+  .searchbar input[type="text"]{
+    flex:1;min-width:0;border:0;background:transparent;outline:none;
+    font-size:17px;padding:10px 12px;min-height:48px;
+  }
+  .searchbar input::placeholder{color:var(--muted)}
+  .mic-btn{
+    flex:0 0 auto;width:56px;min-height:52px;border:0;border-radius:14px;
+    background:var(--pink);color:var(--pink-ink);display:grid;place-items:center;
+  }
+  .mic-btn svg{width:26px;height:26px}
+  .mic-btn.listening{animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,46,136,.45)}50%{box-shadow:0 0 0 12px rgba(255,46,136,0)}}
+  @media (prefers-reduced-motion:reduce){.mic-btn.listening{animation:none}}
+  .go-btn{
+    flex:0 0 auto;border:0;border-radius:14px;padding:0 22px;min-height:52px;
+    background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;
+  }
+  .voice-status{margin:7px 4px 0;font-size:13px;color:var(--muted)}
+  .voice-status:empty{display:none}
+  .voice-status b{color:var(--pink)}
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .examples span{font-size:13px;color:var(--muted);align-self:center}
+  .ex-chip{
+    border:1px solid var(--line);background:var(--chip);border-radius:999px;
+    padding:8px 14px;min-height:38px;font-size:14px;
+  }
+  .ex-chip:active{border-color:var(--pink)}
+
+  /* ---------- YouTube API 設定 ---------- */
+  .api-box{padding:2px}
+  .api-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .api-head b{font-size:16px}
+  .api-head p{margin:4px 0 0;color:var(--muted);font-size:13px;max-width:46em}
+  .api-state{
+    display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;
+    background:var(--chip);color:var(--muted);font-size:12px;font-weight:700;vertical-align:2px;
+  }
+  .api-state.on{background:var(--pink);color:#fff}
+  .api-toggle{
+    flex:0 0 auto;border:1px solid var(--line);background:var(--surface2);border-radius:12px;
+    padding:10px 18px;min-height:46px;font-weight:700;font-size:14px;
+  }
+  .api-toggle:active{border-color:var(--pink)}
+  .api-form{margin-top:12px}
+  .api-form[hidden]{display:none}
+  .api-row{display:flex;gap:8px;flex-wrap:wrap}
+  .api-row input{
+    flex:1 1 260px;min-width:0;border:1.5px solid var(--line);background:var(--bg);
+    border-radius:12px;padding:10px 12px;min-height:48px;font-size:14px;outline:none;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  .api-row input:focus{border-color:var(--pink)}
+  .api-row button{flex:0 0 auto;border-radius:12px;padding:0 18px;min-height:48px;font-weight:700}
+  .api-apply{border:0;background:var(--pink);color:#fff}
+  .api-clear{border:1px solid var(--line);background:transparent;color:var(--muted)}
+  .api-remember{
+    display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;
+    background:var(--chip);border-radius:12px;cursor:pointer;min-height:48px;
+  }
+  .api-remember input{
+    flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;accent-color:var(--pink);cursor:pointer;
+  }
+  .api-remember b{display:block;font-size:14px}
+  .api-remember small{display:block;color:var(--muted);font-size:13px;margin-top:1px}
+  .api-help{margin:10px 2px 0;color:var(--muted);font-size:13px}
+  .api-help a{color:var(--cyan);font-weight:700}
+  .api-msg{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
+  .api-msg.err{color:var(--pink)}
+
+  /* ---------- 即時搜尋結果 ---------- */
+  .yt-results{margin-top:16px}
+  .yt-results[hidden]{display:none}
+  .results-head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+  .results-head h3{margin:0;font-size:17px;font-weight:900}
+  .results-head span{color:var(--muted);font-size:13px}
+  .result-tabs{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:10px;width:fit-content;max-width:100%}
+  .result-tabs button{
+    border:0;background:transparent;border-radius:999px;padding:9px 20px;min-height:42px;
+    font-weight:700;font-size:15px;color:var(--muted);
+  }
+  .result-tabs button.on{background:var(--pink);color:#fff}
+  .result-list{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+  .result-card{
+    display:flex;gap:12px;background:var(--surface2);border:1px solid var(--line);
+    border-radius:14px;padding:10px;align-items:flex-start;min-width:0;
+  }
+  .result-card.playing{border-color:var(--pink);outline:2px solid var(--pink)}
+  .result-card img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--stage);flex:0 0 auto}
+  .result-body{flex:1;min-width:0}
+  .result-body h4{
+    margin:0;font-size:15px;font-weight:700;line-height:1.4;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .result-body .r-meta{color:var(--muted);font-size:12px;margin:3px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .result-actions{display:flex;flex-wrap:wrap;gap:6px}
+  .result-actions button,.result-actions a{
+    border-radius:10px;min-height:38px;padding:7px 12px;font-size:13px;font-weight:700;
+    display:inline-grid;place-items:center;text-decoration:none;
+  }
+  .r-play{border:0;background:var(--pink);color:#fff}
+  .r-add{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .r-open{border:1px solid var(--line);background:transparent;color:var(--muted)}
+  .result-note{margin:12px 2px 0;font-size:13px;color:var(--muted)}
+  .result-note.err{color:var(--pink)}
+  .search-loading{margin-top:14px;font-size:14px;color:var(--muted)}
+  .search-loading[hidden]{display:none}
+  .search-loading b{color:var(--pink)}
+  @media (max-width:720px){
+    .result-list{grid-template-columns:1fr}
+    .result-card img{width:112px}
+    .result-tabs{width:100%}
+    .result-tabs button{flex:1;padding:9px 8px}
+  }
+  @media (max-width:420px){
+    .result-card{flex-direction:column}
+    .result-card img{width:100%}
+  }
+
+  /* ---------- 解析結果 ---------- */
+  .parse{display:none}
+  .results-empty{color:var(--muted);font-size:14px;margin:2px}
+  .parse.show{display:block}
+  .parse .raw{font-size:14px;color:var(--muted);margin:0 0 10px;word-break:break-word}
+  .parse .raw b{color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;background:var(--chip);
+    border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500;
+  }
+  .chip small{color:var(--muted);font-weight:400}
+  .chip.ver{background:var(--pink);color:#fff}
+  .chip.ver small{color:rgba(255,255,255,.8)}
+  .search-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .search-cards[hidden]{display:none}
+  .search-cards a{
+    display:block;text-decoration:none;color:var(--ink);background:var(--surface2);
+    border:1px solid var(--line);border-radius:12px;padding:10px;min-height:56px;
+  }
+  .search-cards a b{display:block;font-size:14px}
+  .search-cards a small{color:var(--muted);font-size:12px}
+  .search-cards a:active{border-color:var(--pink)}
+
+  /* ---------- 主版面 ---------- */
+  .main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:16px;align-items:start}
+  .player-panel{position:sticky;top:96px}
+  .tabs{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:14px}
+  .tabs button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 4px;min-height:42px;font-weight:700;font-size:14px;color:var(--muted);white-space:nowrap}
+  .tabs button.on{background:var(--pink);color:#fff}
+  .tabs .badge-count{display:inline-block;min-width:20px;padding:0 5px;border-radius:999px;background:var(--chip);color:var(--muted);font-size:12px;margin-left:3px}
+  .tabs button.on .badge-count{background:rgba(255,255,255,.25);color:#fff}
+  .tabs .badge-count[hidden]{display:none}
+  .tab-panel[hidden]{display:none}
+  .tab-panel .panel{box-shadow:none}
+  .stack{display:grid;gap:14px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .panel-pad{padding:16px}
+  .stage{background:var(--stage);aspect-ratio:16/9;width:100%}
+  .stage iframe{width:100%;height:100%;border:0;display:block}
+  .now{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px 4px}
+  .now h2{margin:0;font-size:19px;font-weight:900;line-height:1.3}
+  .now .artist{color:var(--muted);font-size:14px}
+  .yt-open{display:inline-block;margin-top:2px;color:var(--cyan);font-weight:700;font-size:13px;text-decoration:none}
+  .yt-open:active{text-decoration:underline}
+  .ver-toggle{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:4px}
+  .ver-toggle button{
+    border:0;background:transparent;border-radius:999px;padding:9px 20px;min-height:42px;
+    font-weight:700;font-size:15px;color:var(--muted);
+  }
+  .ver-toggle button.on{background:var(--pink);color:#fff}
+  .kara-hint{display:none;margin:10px 16px 0;padding:12px 14px;border-radius:12px;background:var(--chip);font-size:14px}
+  .kara-hint.show{display:block}
+  .kara-hint a{color:var(--cyan);font-weight:700}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 4px;align-items:center}
+  .ctl{
+    border:1px solid var(--line);background:var(--surface2);border-radius:12px;
+    padding:9px 14px;min-height:44px;font-size:14px;font-weight:500;
+  }
+  .ctl:active{border-color:var(--pink)}
+  .ctl.on{background:var(--pink);color:#fff;border-color:var(--pink)}
+  .ctl.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;padding:9px 20px}
+  .time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;color:var(--muted);margin-left:auto}
+  .tool-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px}
+  .tool-row .label{font-size:13px;color:var(--muted);font-weight:700;min-width:64px}
+  .seg{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .seg button{border:0;background:transparent;border-radius:9px;padding:7px 13px;min-height:38px;font-size:14px;color:var(--muted);font-weight:500}
+  .seg button.on{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .ab-val{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--cyan);font-weight:700}
+  .bookmarks{display:flex;flex-wrap:wrap;gap:8px;padding:2px 16px 14px}
+  .bm{
+    display:inline-flex;align-items:center;gap:4px;background:var(--chip);border:1px solid var(--line);
+    border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;
+  }
+  .bm button{border:0;background:transparent;min-height:32px;padding:4px 6px;font-size:13px}
+  .bm .del{color:var(--muted);font-size:15px;padding:4px 8px}
+  .empty-note{color:var(--muted);font-size:13px}
+
+  /* ---------- 側欄 ---------- */
+  .side{display:grid;gap:14px}
+  .side h3{margin:0 0 4px;font-size:17px;font-weight:900}
+  .side .sub{margin:0 0 12px;color:var(--muted);font-size:13px}
+  .queue{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .queue li{
+    display:flex;align-items:center;gap:10px;background:var(--surface2);
+    border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;
+  }
+  .queue .q-title{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .queue .q-title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .queue button{border:0;background:transparent;min-height:40px;min-width:40px;border-radius:10px;font-size:15px}
+  .queue .q-play{color:var(--pink);font-weight:700}
+  .paste-row{display:flex;gap:8px}
+  .paste-row input{
+    flex:1;min-width:0;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;
+    padding:10px 12px;min-height:48px;font-size:14px;outline:none;
+  }
+  .paste-row input:focus{border-color:var(--pink)}
+  .paste-row button{
+    flex:0 0 auto;border:0;border-radius:12px;padding:0 18px;min-height:48px;
+    background:var(--pink);color:#fff;font-weight:700;
+  }
+  .paste-msg{font-size:13px;color:var(--muted);margin:8px 2px 0;min-height:20px}
+  .paste-msg.err{color:var(--pink)}
+
+  /* ---------- 歌單 ---------- */
+  .lib-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 2px 12px}
+  .lib-head h2{margin:0;font-size:18px;font-weight:900}
+  .lib-head p{margin:0;color:var(--muted);font-size:14px}
+  .lib{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;
+  }
+  .card.playing{border-color:var(--pink);outline:2px solid var(--pink)}
+  .thumb{position:relative;aspect-ratio:16/9;background:var(--stage)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .badge{
+    position:absolute;left:8px;bottom:8px;background:rgba(10,8,18,.78);color:#fff;
+    font-size:12px;padding:3px 9px;border-radius:999px;
+  }
+  .card-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .card-body h3{margin:0;font-size:16px;font-weight:900;line-height:1.35}
+  .card-body .meta{color:var(--muted);font-size:13px}
+  .stars{color:var(--amber);font-size:13px;letter-spacing:2px}
+  .stars .off{color:var(--line)}
+  .card-body .note{font-size:13px;color:var(--muted);margin:2px 0 10px;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card-actions{display:flex;gap:8px}
+  .card-actions button,.card-actions a{
+    flex:1;text-align:center;text-decoration:none;border-radius:11px;min-height:42px;
+    display:grid;place-items:center;font-size:14px;font-weight:700;padding:8px 4px;
+  }
+  .act-play{border:0;background:var(--pink);color:#fff}
+  .act-kara{border:1px solid var(--line);background:var(--surface2);color:var(--ink)}
+  .act-add{flex:0 0 46px !important;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px !important}
+
+  .notes{margin-top:16px;padding:14px 2px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+  .notes p{margin:4px 0}
+
+  /* ---------- RWD ---------- */
+  @media (max-width:1023px){
+    .main{grid-template-columns:1fr}
+    .player-panel{position:static}
+  }
+  @media (max-width:720px){
+    .wrap{padding:12px 12px 28px}
+    .topbar{padding:8px 12px}
+    .lib{gap:10px}
+    .go-btn{padding:0 16px}
+    .time{margin-left:0;width:100%}
+    .tool-row .label{min-width:56px}
+    .tool-row{gap:6px;padding:6px 14px}
+    .controls{gap:6px;padding:8px 14px 2px}
+    .ctl{padding:8px 11px;min-height:42px}
+    .seg button{padding:7px 10px}
+  }
+  @media (max-width:420px){
+    .card-actions button,.card-actions a{min-height:44px;font-size:13px}
+    .tabs button{font-size:13px}
+    .go-btn{padding:0 14px}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <form class="searchbar" id="searchForm">
+      <button type="button" class="mic-btn" id="micBtn" aria-label="語音點歌">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+      </button>
+      <input type="text" id="queryInput" placeholder="說出或輸入歌名，例如：五月天 倔強 伴奏版" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="go-btn">點歌</button>
+    </form>
+    <p class="voice-status" id="voiceStatus" role="status"></p>
+  </div>
+</header>
+<div class="wrap">
+  <div class="main">
+    <section class="panel player-panel" aria-label="播放器">
+      <div class="stage"><iframe id="ytFrame" title="YouTube 播放器" src="https://www.youtube.com/embed/DYptgVvkVLQ?enablejsapi=1&amp;rel=0&amp;playsinline=1" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="kara-hint" id="playerHint" role="status">影片區若一直空白，可能是目前的預覽畫面擋下 YouTube 嵌入播放。請點 <a class="yt-open-link" href="https://www.youtube.com/watch?v=DYptgVvkVLQ" target="_blank" rel="noopener">在 YouTube 開啟這支影片 ↗</a> 觀看，或按下方「▶ 播放」重新載入。</div>
+      <div class="now">
+        <div>
+          <h2 id="nowTitle">晴天</h2>
+          <div class="artist" id="nowArtist">周杰倫 · 原唱版</div>
+          <a class="yt-open yt-open-link" href="https://www.youtube.com/watch?v=DYptgVvkVLQ" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>
+        </div>
+        <div class="ver-toggle" role="group" aria-label="版本切換">
+          <button type="button" id="verOrig" class="on">原唱</button>
+          <button type="button" id="verKara">伴奏</button>
+        </div>
+      </div>
+      <div class="kara-hint" id="karaHint"></div>
+
+      <div class="controls">
+        <button type="button" class="ctl primary" id="playBtn">▶ 播放</button>
+        <button type="button" class="ctl" id="backBtn">−10 秒</button>
+        <button type="button" class="ctl" id="fwdBtn">+10 秒</button>
+        <button type="button" class="ctl" id="restartBtn">從頭</button>
+        <button type="button" class="ctl" id="nextBtn">下一首 ⏭</button>
+        <span class="time" id="timeLabel">0:00 / 0:00</span>
+      </div>
+
+      <div class="tool-row">
+        <span class="label">A-B 循環</span>
+        <button type="button" class="ctl" id="setA">設 A 點</button>
+        <span class="ab-val" id="aVal">--:--</span>
+        <button type="button" class="ctl" id="setB">設 B 點</button>
+        <span class="ab-val" id="bVal">--:--</span>
+        <button type="button" class="ctl" id="loopBtn" aria-pressed="false">循環關</button>
+        <button type="button" class="ctl" id="clearAB">清除</button>
+      </div>
+
+      <div class="tool-row">
+        <span class="label">播放速度</span>
+        <div class="seg" id="speedSeg" role="group" aria-label="播放速度">
+          <button type="button" data-rate="0.5">0.5×</button>
+          <button type="button" data-rate="0.75">0.75×</button>
+          <button type="button" data-rate="1" class="on">1×</button>
+          <button type="button" data-rate="1.25">1.25×</button>
+        </div>
+        <button type="button" class="ctl" id="bmBtn">＋ 段落書籤</button>
+      </div>
+      <div class="bookmarks" id="bookmarks"><span class="empty-note">練到難唱的段落，按「段落書籤」記下時間，之後一鍵跳回。</span></div>
+    </section>
+
+    <section class="panel panel-pad" aria-label="歌單與搜尋">
+      <nav class="tabs" role="tablist" aria-label="切換內容">
+        <button type="button" role="tab" data-tab="library" class="on" aria-selected="true">精選歌單</button>
+        <button type="button" role="tab" data-tab="results" aria-selected="false">搜尋結果</button>
+        <button type="button" role="tab" data-tab="queue" aria-selected="false">已點<span class="badge-count" id="queueBadge" hidden>0</span></button>
+        <button type="button" role="tab" data-tab="settings" aria-selected="false">設定</button>
+      </nav>
+
+      <div class="tab-panel" id="tab-library">
+        <div class="examples">
+      <span>試試看：</span>
+      <button type="button" class="ex-chip" data-q="我想唱周杰倫的晴天">「我想唱周杰倫的晴天」</button>
+      <button type="button" class="ex-chip" data-q="來一首五月天倔強伴奏版">「來一首五月天倔強伴奏版」</button>
+      <button type="button" class="ex-chip" data-q="鄧麗君月亮代表我的心">「鄧麗君月亮代表我的心」</button>
+      <button type="button" class="ex-chip" data-q="告五人披星戴月的想你">「告五人披星戴月的想你」</button>
+      <button type="button" class="ex-chip" data-q="我想唱周興哲的你好不好">「我想唱周興哲的你好不好」</button>
+    </div>
+
+        <div class="lib-head">
+    <h2>精選練唱歌單</h2>
+    <p>官方 MV 直接播放。</p>
+  </div>
+  <section class="lib" id="libGrid" aria-label="精選練唱歌單"></section>
+
+      </div>
+
+      <div class="tab-panel" id="tab-results" hidden>
+        <p class="results-empty" id="resultsEmpty">在上方輸入列說出或輸入歌名，搜尋結果會出現在這裡。</p>
+        <div class="parse" id="parseBox" aria-live="polite">
+      <p class="raw" id="parseRaw"></p>
+      <div class="chips" id="parseChips"></div>
+      <p class="search-loading" id="searchLoading" hidden><b>搜尋中…</b>正在向 YouTube 查詢原唱版與伴奏版。</p>
+      <div class="yt-results" id="ytResults" hidden>
+        <div class="results-head">
+          <h3 id="resultsTitle">即時搜尋結果</h3>
+          <span id="resultsMeta"></span>
+        </div>
+        <div class="result-tabs" role="group" aria-label="搜尋結果版本">
+          <button type="button" id="tabOrig" class="on">原唱版</button>
+          <button type="button" id="tabKara">伴奏版</button>
+        </div>
+        <div class="result-list" id="resultList"></div>
+        <p class="result-note" id="resultNote" role="status"></p>
+      </div>
+      <p id="retryRow" hidden style="margin:12px 2px 0"><button type="button" class="ctl" id="retrySearch">重新搜尋</button></p>
+      <div class="search-cards" id="searchCards" hidden>
+        <a id="linkOrig" target="_blank" rel="noopener"><b>原唱版 ↗</b><small>在 YouTube 找官方 MV</small></a>
+        <a id="linkKara" target="_blank" rel="noopener"><b>Karaoke 伴奏版 ↗</b><small>在 YouTube 找現成伴奏</small></a>
+        <a id="linkLyric" target="_blank" rel="noopener"><b>歌詞版 ↗</b><small>跟著歌詞練唱</small></a>
+      </div>
+    </div>
+      </div>
+
+      <div class="tab-panel stack" id="tab-queue" hidden>
+        <section class="panel panel-pad" aria-label="已點歌單">
+        <h3>已點歌單</h3>
+        <p class="sub">從搜尋結果或精選歌單按 ＋ 加入，唱完自動接下一首。</p>
+        <ul class="queue" id="queueList"></ul>
+        <p class="empty-note" id="queueEmpty">歌單是空的，先點一首吧。</p>
+      </section>
+
+        <section class="panel panel-pad" aria-label="貼上 YouTube 連結">
+        <h3>貼上 YouTube 連結播放</h3>
+        <p class="sub">找到喜歡的伴奏版後，把連結貼回來，就能在這裡切換原唱／伴奏練唱。</p>
+        <form class="paste-row" id="pasteForm">
+          <input type="text" id="pasteInput" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" inputmode="url">
+          <button type="submit">播放</button>
+        </form>
+        <p class="paste-msg" id="pasteMsg" role="status"></p>
+      </section>
+      </div>
+
+      <div class="tab-panel" id="tab-settings" hidden>
+        <div class="api-box" id="apiBox">
+      <div class="api-head">
+        <div>
+          <b>YouTube 即時搜尋</b><span class="api-state" id="apiState">尚未設定 API 金鑰</span>
+          <p>貼上你自己的 YouTube Data API v3 金鑰，就能搜尋任意歌曲。精選歌單不需金鑰即可播放。</p>
+        </div>
+        <button type="button" class="api-toggle" id="apiToggle" aria-expanded="false">設定金鑰</button>
+      </div>
+      <form class="api-form" id="apiForm" hidden>
+        <div class="api-row">
+          <input type="password" id="apiKeyInput" placeholder="貼上 YouTube Data API v3 金鑰" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="YouTube Data API v3 金鑰">
+          <button type="submit" class="api-apply">套用金鑰</button>
+          <button type="button" class="api-clear" id="apiClear" hidden>清除金鑰</button>
+        </div>
+        <label class="api-remember" for="apiRemember">
+          <input type="checkbox" id="apiRemember">
+          <span>
+            <b>記住金鑰</b>
+            <small>只存在這台裝置的瀏覽器，下次開啟自動帶入，不會上傳到任何伺服器。不勾選則只保留在本次開啟的頁面，重新整理後需再貼上。隨時可用「清除金鑰」刪除已存的金鑰。</small>
+          </span>
+        </label>
+        <p class="api-help">取得方式：在 Google Cloud Console 建立專案 → 啟用「YouTube Data API v3」→「憑證」建立 API 金鑰，並把金鑰限制為僅供 YouTube Data API v3 使用。若另外設定網站（HTTP referrer）限制，請加入目前頁面的網域，否則搜尋會被擋下。官方說明：<a href="https://developers.google.com/youtube/data/guides/implementation/search" target="_blank" rel="noopener">YouTube Data API 搜尋文件 ↗</a></p>
+        <p class="api-msg" id="apiMsg" role="status"></p>
+      </form>
+    </div>
+
+        <div class="notes">
+    <p><b>說明</b>：語音辨識使用瀏覽器內建功能（Chrome 效果最佳；iPhone Safari 支援有限，請改用打字）。歌名判別目前在本機以規則解析；設定 API 金鑰後，搜尋改由 YouTube Data API v3 即時查詢任意歌曲。預設配額每日 100 次搜尋，本頁每首歌用 2 次（原唱＋伴奏），約可搜尋 50 首，實際配額依你的 Google Cloud 專案設定為準。</p>
+    <p>伴奏版採用 YouTube 上現成的 Karaoke／伴奏影片，不下載、不修改 YouTube 內容；去人聲功能（上傳自己音檔分離人聲）規劃於下一階段。</p>
+  </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var SONGS = [
+    {id:"DYptgVvkVLQ", title:"晴天", artist:"周杰倫", tag:"抒情 · 中音", level:3, note:"主歌咬字放輕，副歌長音別搶拍。"},
+    {id:"bu7nU9Mhpyo", title:"告白氣球", artist:"周杰倫", tag:"輕快 · 律動", level:2, note:"副歌連音順著節奏走，換氣點先標好。"},
+    {id:"sHD_z90ZKV0", title:"稻香", artist:"周杰倫", tag:"民謠 · 入門", level:2, note:"咬字清晰、節奏穩定，適合暖嗓。"},
+    {id:"G97_rOdHcnY", title:"江南", artist:"林俊傑", tag:"中國風 · 轉音", level:4, note:"轉音與氣息是關鍵，副歌高音用假音銜接。"},
+    {id:"R2s-H_crYkc", title:"倔強", artist:"五月天", tag:"搖滾 · 合唱", level:3, note:"副歌有爆發力但別用吼的，靠氣息支撐。"},
+    {id:"Je96N7fLvRY", title:"月亮代表我的心", artist:"鄧麗君", tag:"經典 · 動態歌詞", level:2, note:"氣息綿長，尾音收乾淨；此版附動態歌詞。"},
+    {id:"JM9rx_hN1Ko", title:"十年", artist:"陳奕迅", tag:"抒情 · 低音", level:3, note:"低音敘事感，情緒一層一層往上堆。"},
+    {id:"1GA8z-Wliew", title:"日不落", artist:"蔡依林", tag:"舞曲 · 快節奏", level:3, note:"快節奏咬字，副歌前先想好換氣點。"},
+    {id:"_sQSXwdtxlY", title:"小幸運", artist:"田馥甄", tag:"抒情 · 女聲", level:3, note:"副歌高音需要腹部支撐，別擠喉嚨。"},
+    {id:"VpwAq7hiij0", title:"披星戴月的想你", artist:"告五人", tag:"獨立 · 男女對唱", level:4, note:"音域跨度大，副歌假音轉換多練幾次。"},
+    {id:"3Y0Ut5ozaKs", title:"浪流連", artist:"茄子蛋", tag:"台語 · 搖滾", level:3, note:"台語咬字是靈魂，滄桑感別過頭。"}
+  ];
+  var ALIASES = {"周董":"周杰倫","JJ":"林俊傑","Jolin":"蔡依林","Hebe":"田馥甄","Eason":"陳奕迅","杰倫":"周杰倫","依林":"蔡依林","馥甄":"田馥甄","奕迅":"陳奕迅","麗君":"鄧麗君"};
+
+  function $(id){return document.getElementById(id);}
+  function fmt(s){ if(!isFinite(s)||s<0)s=0; s=Math.floor(s); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+  function ytSearch(q){ return "https://www.youtube.com/results?search_query="+encodeURIComponent(q); }
+
+  /* ---------- 分頁切換（縮短頁面，一次只顯示一個區塊） ---------- */
+  function switchTab(name){
+    document.querySelectorAll(".tabs button[data-tab]").forEach(function(btn){
+      var on=btn.getAttribute("data-tab")===name;
+      btn.classList.toggle("on",on);
+      btn.setAttribute("aria-selected",on?"true":"false");
+    });
+    ["library","results","queue","settings"].forEach(function(t){
+      $("tab-"+t).hidden = t!==name;
+    });
+  }
+  document.querySelectorAll(".tabs button[data-tab]").forEach(function(btn){
+    btn.addEventListener("click",function(){ switchTab(btn.getAttribute("data-tab")); });
+  });
+
+  /* ---------- 播放器狀態 ---------- */
+  var frame = $("ytFrame");
+  var current = {title:"晴天", artist:"周杰倫", origId:"DYptgVvkVLQ", karaId:null, libIndex:0, searchBase:""};
+  var version = "orig";           // orig | kara
+  var curTime = 0, duration = 0, playerState = -1, rate = 1;
+  var aTime = null, bTime = null, loopOn = false;
+  var queue = [];                 // 項目：{title, artist, origId, karaId, libIndex, version, searchBase}
+
+  /* YouTube Data API 即時搜尋狀態（金鑰預設只放記憶體；使用者勾選「記住金鑰」時才存入這台裝置的瀏覽器） */
+  var apiKey = "";
+  var apiKeyRemembered = false;
+  var lastParse = null;
+  var resultSets = {orig:[], kara:[]};
+  var activeTab = "orig";
+  var searchBase = "";
+  var searchSeq = 0;
+
+  var currentVideoId = "DYptgVvkVLQ";
+  var playerReady = false;
+  var loadSeq = 0;
+  function loadVideo(videoId, startAt, autoplay){
+    var src = "https://www.youtube.com/embed/"+videoId+"?enablejsapi=1&rel=0&playsinline=1";
+    if(autoplay) src += "&autoplay=1";
+    if(startAt && startAt>1) src += "&start="+Math.floor(startAt);
+    currentVideoId = videoId;
+    document.querySelectorAll(".yt-open-link").forEach(function(a){
+      a.href = "https://www.youtube.com/watch?v="+videoId;
+    });
+    /* 嵌入播放若被預覽畫面擋下，播放器不會回報就緒，逾時就顯示備用入口 */
+    playerReady = false;
+    $("playerHint").classList.remove("show");
+    var seq = ++loadSeq;
+    setTimeout(function(){
+      if(seq===loadSeq && !playerReady) $("playerHint").classList.add("show");
+    }, 7000);
+    if(frame.src!==src || autoplay) frame.src = src;
+    curTime = startAt||0;
+  }
+  function cmd(func, args){
+    if(!frame.contentWindow) return;
+    frame.contentWindow.postMessage(JSON.stringify({event:"command",func:func,args:args||[]}), "*");
+  }
+  frame.addEventListener("load", function(){
+    if(frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify({event:"listening",id:1}), "*");
+    if(rate!==1) setTimeout(function(){cmd("setPlaybackRate",[rate]);},600);
+  });
+  window.addEventListener("message", function(e){
+    if(typeof e.data!=="string") return;
+    var d; try{ d=JSON.parse(e.data); }catch(_){ return; }
+    if(d.event==="onReady" || d.event==="infoDelivery"){
+      playerReady = true;
+      $("playerHint").classList.remove("show");
+    }
+    if(d.event!=="infoDelivery" || !d.info) return;
+    if(typeof d.info.currentTime==="number") curTime = d.info.currentTime;
+    if(typeof d.info.duration==="number" && d.info.duration>0) duration = d.info.duration;
+    if(typeof d.info.playerState==="number"){
+      var prev = playerState; playerState = d.info.playerState;
+      $("playBtn").textContent = playerState===1 ? "⏸ 暫停" : "▶ 播放";
+      if(playerState===0 && prev!==0) playNext(true);
+    }
+    $("timeLabel").textContent = fmt(curTime)+" / "+fmt(duration);
+    if(loopOn && aTime!==null && bTime!==null && curTime>=bTime){
+      cmd("seekTo",[aTime,true]);
+    }
+  });
+
+  function setNowUI(){
+    $("nowTitle").textContent = current.title;
+    $("nowArtist").textContent = current.artist+" · "+(version==="kara"?"伴奏版":"原唱版");
+    $("verOrig").classList.toggle("on", version==="orig");
+    $("verKara").classList.toggle("on", version==="kara");
+    var cards = document.querySelectorAll(".card");
+    cards.forEach(function(c,i){ c.classList.toggle("playing", i===current.libIndex); });
+  }
+  function playSong(song, libIndex, ver){
+    current = {
+      title:song.title, artist:song.artist,
+      origId:song.origId||song.id, karaId:song.karaId||null,
+      libIndex:(libIndex==null?-1:libIndex), searchBase:song.searchBase||""
+    };
+    $("karaHint").classList.remove("show");
+    if(ver==="kara" && current.karaId){
+      version = "kara";
+      loadVideo(current.karaId, 0, true);
+      setNowUI();
+      scrollToPlayer();
+      return;
+    }
+    version = "orig";
+    loadVideo(current.origId, 0, true);
+    setNowUI();
+    scrollToPlayer();
+    if(ver==="kara") switchVersion("kara");
+  }
+  function playResult(item, ver, scroll){
+    var keepOrig = (current.searchBase && current.searchBase===searchBase) ? current.origId : null;
+    var keepKara = (current.searchBase && current.searchBase===searchBase) ? current.karaId : null;
+    if(!keepOrig && resultSets.orig.length) keepOrig = resultSets.orig[0].id;
+    if(!keepKara && resultSets.kara.length) keepKara = resultSets.kara[0].id;
+    current = {
+      title:(lastParse && (lastParse.title||lastParse.cleaned)) || item.title,
+      artist:(lastParse && lastParse.artist) || item.channel,
+      origId: ver==="orig" ? item.id : keepOrig,
+      karaId: ver==="kara" ? item.id : keepKara,
+      libIndex:-1, searchBase:searchBase
+    };
+    version = ver;
+    $("karaHint").classList.remove("show");
+    loadVideo(item.id, 0, true);
+    setNowUI();
+    renderResults();
+    /* 不論從哪裡選歌，都把播放器帶回畫面內（手機上搜尋結果在播放器下方） */
+    scrollToPlayer();
+  }
+  function switchVersion(ver){
+    if(ver==="orig"){
+      if(version==="orig") return;
+      if(!current.origId){ flashStatus("這首歌還沒有綁定原唱版，請從搜尋結果的「原唱版」挑一支播放。"); return; }
+      version="orig"; $("karaHint").classList.remove("show");
+      loadVideo(current.origId, curTime, true); setNowUI(); return;
+    }
+    if(current.karaId){
+      version="kara"; $("karaHint").classList.remove("show");
+      loadVideo(current.karaId, curTime, true); setNowUI(); return;
+    }
+    if(apiKey){
+      var p = parseQuery(current.artist+" "+current.title+" 伴奏版");
+      lastParse = p;
+      showParse(p);
+      switchTab("results");
+      searchYouTube(p, {autoplay:"kara", scrollToResults:false});
+      return;
+    }
+    var q = current.artist+" "+current.title+" karaoke 伴奏";
+    var hint = $("karaHint");
+    hint.innerHTML = "還沒有綁定這首歌的伴奏版。先到 YouTube 挑一版："+
+      '<a target="_blank" rel="noopener" href="'+ytSearch(q)+'">搜尋「'+q+'」↗</a>'+
+      "，把連結貼到「貼上 YouTube 連結播放」，之後就能在這裡一鍵切換原唱／伴奏。";
+    hint.classList.add("show");
+    switchTab("queue");
+    var pi = $("pasteInput"); if(pi) pi.focus({preventScroll:true});
+  }
+  $("verOrig").addEventListener("click", function(){switchVersion("orig");});
+  $("verKara").addEventListener("click", function(){switchVersion("kara");});
+
+  /* ---------- 播放控制 ---------- */
+  $("playBtn").addEventListener("click", function(){
+    if(playerState===1){ cmd("pauseVideo"); }
+    else if(!frame.src || !playerReady){ loadVideo(currentVideoId,0,true); }
+    else { cmd("playVideo"); }
+  });
+  $("backBtn").addEventListener("click", function(){ cmd("seekTo",[Math.max(0,curTime-10),true]); });
+  $("fwdBtn").addEventListener("click", function(){ cmd("seekTo",[curTime+10,true]); });
+  $("restartBtn").addEventListener("click", function(){ cmd("seekTo",[0,true]); cmd("playVideo"); });
+  $("nextBtn").addEventListener("click", function(){ playNext(false); });
+
+  function playNext(auto){
+    if(!queue.length){ if(!auto) flashStatus("已點歌單是空的，從精選歌單按 ＋ 加入。"); return; }
+    var item = queue.shift(); renderQueue();
+    playSong(item, item.libIndex, item.version||"orig");
+    scrollToPlayer();
+  }
+  function scrollToPlayer(){
+    var stage = frame.parentElement;
+    var rect = stage.getBoundingClientRect();
+    var topbar = document.querySelector(".topbar");
+    var offset = (topbar ? topbar.offsetHeight : 0) + 8;
+    /* 影片已完整在畫面內（例如桌面固定左欄）就不捲動，避免畫面亂跳 */
+    if(rect.top >= offset-2 && rect.bottom <= window.innerHeight+2) return;
+    var y = window.scrollY + rect.top - offset;
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top:Math.max(0,y), behavior:reduce?"auto":"smooth"});
+  }
+
+  /* A-B 循環 */
+  function abUI(){
+    $("aVal").textContent = aTime===null?"--:--":fmt(aTime);
+    $("bVal").textContent = bTime===null?"--:--":fmt(bTime);
+    var lb=$("loopBtn");
+    lb.textContent = loopOn?"循環開":"循環關";
+    lb.classList.toggle("on",loopOn);
+    lb.setAttribute("aria-pressed", loopOn?"true":"false");
+  }
+  $("setA").addEventListener("click", function(){ aTime=curTime; if(bTime!==null&&bTime<=aTime)bTime=null; abUI(); });
+  $("setB").addEventListener("click", function(){ bTime=curTime; if(aTime!==null&&aTime>=bTime)aTime=null; abUI(); });
+  $("loopBtn").addEventListener("click", function(){
+    if(aTime===null||bTime===null){ flashStatus("先播放歌曲，在段落起點按「設 A 點」、終點按「設 B 點」，再開循環。"); return; }
+    loopOn=!loopOn; abUI();
+    if(loopOn) cmd("seekTo",[aTime,true]);
+  });
+  $("clearAB").addEventListener("click", function(){ aTime=bTime=null; loopOn=false; abUI(); });
+
+  /* 速度 */
+  $("speedSeg").addEventListener("click", function(e){
+    var btn=e.target.closest("button[data-rate]"); if(!btn) return;
+    rate=parseFloat(btn.getAttribute("data-rate"));
+    this.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b===btn);});
+    cmd("setPlaybackRate",[rate]);
+  });
+
+  /* 段落書籤 */
+  var bookmarks=[];
+  function renderBookmarks(){
+    var box=$("bookmarks");
+    if(!bookmarks.length){ box.innerHTML='<span class="empty-note">練到難唱的段落，按「段落書籤」記下時間，之後一鍵跳回。</span>'; return; }
+    box.innerHTML="";
+    bookmarks.forEach(function(bm,i){
+      var el=document.createElement("span"); el.className="bm";
+      var go=document.createElement("button"); go.type="button";
+      go.textContent="♪ "+bm.label+" "+fmt(bm.time);
+      go.addEventListener("click",function(){ cmd("seekTo",[bm.time,true]); cmd("playVideo"); });
+      var del=document.createElement("button"); del.type="button"; del.className="del"; del.textContent="✕";
+      del.setAttribute("aria-label","刪除書籤");
+      del.addEventListener("click",function(){ bookmarks.splice(i,1); renderBookmarks(); });
+      el.appendChild(go); el.appendChild(del); box.appendChild(el);
+    });
+  }
+  $("bmBtn").addEventListener("click", function(){
+    bookmarks.push({label:current.title, time:curTime});
+    bookmarks.sort(function(x,y){return x.time-y.time;});
+    renderBookmarks();
+  });
+
+  /* ---------- 已點歌單 ---------- */
+  function renderQueue(){
+    var ul=$("queueList"); ul.innerHTML="";
+    $("queueEmpty").style.display = queue.length?"none":"block";
+    var badge=$("queueBadge");
+    badge.hidden=!queue.length;
+    badge.textContent=queue.length;
+    queue.forEach(function(item,pos){
+      var li=document.createElement("li");
+      var t=document.createElement("span"); t.className="q-title";
+      t.appendChild(document.createTextNode((pos+1)+". "+item.title));
+      var sm=document.createElement("small");
+      sm.textContent=item.artist+(item.version==="kara"?" · 伴奏版":" · 原唱版");
+      t.appendChild(sm);
+      var play=document.createElement("button"); play.type="button"; play.className="q-play"; play.textContent="▶";
+      play.setAttribute("aria-label","播放 "+item.title);
+      play.addEventListener("click",function(){ queue.splice(pos,1); renderQueue(); playSong(item,item.libIndex,item.version||"orig"); scrollToPlayer(); });
+      var del=document.createElement("button"); del.type="button"; del.textContent="✕";
+      del.setAttribute("aria-label","移除 "+item.title);
+      del.addEventListener("click",function(){ queue.splice(pos,1); renderQueue(); });
+      li.appendChild(t); li.appendChild(play); li.appendChild(del); ul.appendChild(li);
+    });
+  }
+
+  /* ---------- 精選歌單 ---------- */
+  function stars(level){
+    var h='<span class="stars" aria-label="練唱難度 '+level+' / 5">';
+    for(var i=1;i<=5;i++) h += i<=level ? "●" : '<span class="off">●</span>';
+    return h+"</span>";
+  }
+  var grid=$("libGrid");
+  SONGS.forEach(function(s,i){
+    var card=document.createElement("article"); card.className="card";
+    var karaQ=s.artist+" "+s.title+" karaoke 伴奏";
+    card.innerHTML =
+      '<div class="thumb"><img src="assets/'+s.id+'.jpg" alt="'+s.artist+'《'+s.title+'》影片縮圖" loading="lazy">'+
+      '<span class="badge">'+s.tag+'</span></div>'+
+      '<div class="card-body"><h3>'+s.title+'</h3>'+
+      '<div class="meta">'+s.artist+' · 練唱難度 '+stars(s.level)+'</div>'+
+      '<p class="note">'+s.note+'</p>'+
+      '<div class="card-actions">'+
+        '<button type="button" class="act-play">▶ 原唱</button>'+
+        '<a class="act-kara" target="_blank" rel="noopener" href="'+ytSearch(karaQ)+'">找伴奏 ↗</a>'+
+        '<button type="button" class="act-add" aria-label="加入已點歌單：'+s.title+'">＋</button>'+
+      '</div></div>';
+    card.querySelector(".act-play").addEventListener("click",function(){ playSong(s,i,"orig"); scrollToPlayer(); });
+    card.querySelector(".act-add").addEventListener("click",function(){
+      queue.push({title:s.title, artist:s.artist, origId:s.id, karaId:null, libIndex:i, version:"orig", searchBase:""});
+      renderQueue();
+      flashStatus("已加入歌單：《"+s.title+"》（目前 "+queue.length+" 首）");
+    });
+    grid.appendChild(card);
+  });
+
+  /* ---------- 貼上連結 ---------- */
+  function extractVideoId(text){
+    var m = text.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if(m) return m[1];
+    if(/^[A-Za-z0-9_-]{11}$/.test(text.trim())) return text.trim();
+    return null;
+  }
+  $("pasteForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var val=$("pasteInput").value.trim();
+    var id=extractVideoId(val);
+    var msg=$("pasteMsg");
+    if(!id){ msg.textContent="看不出這是 YouTube 連結，請貼上完整的影片網址。"; msg.className="paste-msg err"; return; }
+    current.karaId=id; version="kara";
+    $("karaHint").classList.remove("show");
+    loadVideo(id,0,true); setNowUI();
+    msg.textContent="已綁定為《"+current.title+"》的伴奏版，之後可用上方「原唱／伴奏」切換。";
+    msg.className="paste-msg";
+    $("pasteInput").value="";
+    scrollToPlayer();
+  });
+
+  /* ---------- 歌名判別（本機規則解析，正式版接 LLM） ---------- */
+  function parseQuery(raw){
+    var text = (raw||"").trim();
+    var ver = "orig";
+    if(/伴奏|karaoke|卡拉\s*ok|去人聲|純音樂|instrumental/i.test(text)) ver="kara";
+    var cleaned = text
+      .replace(/我想唱|我要唱|我想聽|幫我找|幫我點|來一首|來首|播放|點歌|請|的歌|這首歌|這首|歌曲/g," ")
+      .replace(/伴奏版|原唱版|伴奏|原唱|karaoke|卡拉\s*ok|去人聲|mv/gi," ")
+      .replace(/[，。！？、,.!?「」《》]/g," ")
+      .replace(/\s+/g," ").trim();
+    // 別名正規化
+    Object.keys(ALIASES).forEach(function(a){
+      if(cleaned.indexOf(a)>-1) cleaned = cleaned.split(a).join(ALIASES[a]);
+    });
+    // 比對精選歌單：歌名命中優先，其次歌手
+    var hit=null, hitIdx=-1;
+    SONGS.forEach(function(s,i){
+      if(cleaned.indexOf(s.title)>-1 && (!hit || s.title.length>hit.title.length)){ hit=s; hitIdx=i; }
+    });
+    var artist="";
+    SONGS.forEach(function(s){ if(cleaned.indexOf(s.artist)>-1) artist=s.artist; });
+    if(hit && !artist) artist=hit.artist;
+    var title = hit ? hit.title : cleaned.replace(artist,"").trim();
+    if(!hit && !artist){
+      var de=cleaned.match(/^(.{2,12}?)的(.+)$/);
+      if(de){ artist=de[1].trim(); title=de[2].trim(); }
+    }
+    return {raw:text, cleaned:cleaned, artist:artist, title:title, version:ver, hit:hit, hitIdx:hitIdx};
+  }
+
+  function showParse(p){
+    $("resultsEmpty").hidden=true;
+    var box=$("parseBox"); box.classList.add("show");
+    $("parseRaw").innerHTML="你說的是：<b></b>";
+    $("parseRaw").querySelector("b").textContent="「"+p.raw+"」";
+    var chips=$("parseChips"); chips.innerHTML="";
+    function chip(label,val,cls){
+      var c=document.createElement("span"); c.className="chip"+(cls?" "+cls:"");
+      var sm=document.createElement("small"); sm.textContent=label;
+      c.appendChild(sm); c.appendChild(document.createTextNode(val));
+      chips.appendChild(c);
+    }
+    if(p.artist) chip("歌手",p.artist);
+    chip("歌名",p.title||p.cleaned||"（未判別）");
+    chip("版本",p.version==="kara"?"伴奏版":"原唱版","ver");
+    chip("來源",apiKey?"YouTube API 即時搜尋":(p.hit?"精選歌單命中":"YouTube 搜尋"));
+    var cards=$("searchCards");
+    var base=((p.artist?p.artist+" ":"")+(p.title||p.cleaned)).trim();
+    $("linkOrig").href=ytSearch(base+" 官方 MV");
+    $("linkKara").href=ytSearch(base+" karaoke 伴奏");
+    $("linkLyric").href=ytSearch(base+" 歌詞");
+    cards.hidden = !!(p.hit || apiKey);
+  }
+
+  /* ---------- YouTube Data API v3 即時搜尋 ---------- */
+  function decodeEntities(s){
+    return String(s||"")
+      .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&apos;/g,"'")
+      .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");
+  }
+  function apiErrorMessage(data, status){
+    var err=(data && data.error) || {};
+    var reason=(err.errors && err.errors[0] && err.errors[0].reason) || err.status || "";
+    if(/quota|dailyLimit/i.test(reason))
+      return "今日 YouTube API 搜尋配額已用完（預設每日 100 次搜尋），請明天再試，或改用下方 YouTube 搜尋入口。";
+    if(/referer|referrer/i.test(reason))
+      return "API 金鑰的網站（HTTP referrer）限制擋下了目前頁面，請在 Google Cloud Console 加入目前頁面網域，或先移除網站限制（仍保留僅供 YouTube Data API v3 的限制）。";
+    if(/accessNotConfigured|SERVICE_DISABLED/i.test(reason))
+      return "這個 Google Cloud 專案尚未啟用 YouTube Data API v3，請啟用後再試。";
+    if(/keyInvalid|API_KEY_INVALID|badRequest/i.test(reason) || status===400)
+      return "API 金鑰無效，請確認貼上的是 YouTube Data API v3 的金鑰，且專案已啟用該 API。";
+    if(status===403)
+      return "YouTube API 拒絕了這次搜尋（403"+(reason?"："+reason:"")+"），請檢查金鑰限制與配額。";
+    return "YouTube API 搜尋失敗"+(status?"（HTTP "+status+"）":"")+(err.message?"："+err.message:"")+"，請稍後再試。";
+  }
+  function friendlyError(e){
+    var m=(e && e.message) || "";
+    if(/failed to fetch|network|load failed|連不上/i.test(m))
+      return "連不上 YouTube API（連線被瀏覽器或網路擋下）。請確認網路正常、暫時關閉廣告阻擋或 VPN 後按「重新搜尋」；若是在 App 預覽畫面裡，改用 Chrome／Safari 開啟再試。也可以先用下方搜尋入口。";
+    return m || "YouTube API 搜尋失敗，請稍後再試。";
+  }
+  function parseSearchItems(data){
+    var seen={}, items=[];
+    (data.items||[]).forEach(function(it){
+      var id=it.id && it.id.videoId;
+      if(!id || seen[id] || !it.snippet) return;
+      seen[id]=true;
+      var thumbs=it.snippet.thumbnails||{};
+      var thumb=(thumbs.medium&&thumbs.medium.url)||(thumbs.high&&thumbs.high.url)||(thumbs.default&&thumbs.default.url)||"";
+      if(thumb && thumb.indexOf("https://i.ytimg.com/")!==0) thumb="";
+      items.push({
+        id:id,
+        title:decodeEntities(it.snippet.title),
+        channel:decodeEntities(it.snippet.channelTitle),
+        year:(it.snippet.publishedAt||"").slice(0,4),
+        thumb:thumb
+      });
+    });
+    return items;
+  }
+  function searchParams(q){
+    return new URLSearchParams({
+      part:"snippet", type:"video", videoEmbeddable:"true",
+      maxResults:"8", regionCode:"TW", relevanceLanguage:"zh",
+      q:q, key:apiKey
+    });
+  }
+  /* 備援通道：fetch 被擋下時（App 內嵌畫面、阻擋器等），改用 script 載入同一支 API */
+  var jsonpSeq=0;
+  function ytApiSearchJsonp(q){
+    return new Promise(function(resolve,reject){
+      var cb="__ytSearchCb"+(++jsonpSeq)+"_"+Date.now();
+      var script=document.createElement("script");
+      var done=false;
+      var timer=setTimeout(function(){ finish(new Error("連不上 YouTube API")); },15000);
+      function finish(err,data){
+        if(done) return; done=true;
+        clearTimeout(timer);
+        try{ delete window[cb]; }catch(_){ window[cb]=undefined; }
+        if(script.parentNode) script.parentNode.removeChild(script);
+        if(err) reject(err); else resolve(data);
+      }
+      window[cb]=function(data){
+        if(data && data.error) finish(new Error(apiErrorMessage(data,data.error.code||0)));
+        else finish(null,parseSearchItems(data||{}));
+      };
+      script.onerror=function(){ finish(new Error("連不上 YouTube API")); };
+      script.src="https://www.googleapis.com/youtube/v3/search?"+searchParams(q).toString()+"&callback="+cb;
+      document.head.appendChild(script);
+    });
+  }
+  function ytApiSearch(q){
+    /* 金鑰放網址參數（官方瀏覽器用法），避免自訂標頭觸發預檢請求被擋 */
+    return fetch("https://www.googleapis.com/youtube/v3/search?"+searchParams(q).toString())
+      .then(function(res){
+        return res.json().catch(function(){ return {}; }).then(function(data){
+          if(!res.ok) throw new Error(apiErrorMessage(data,res.status));
+          return parseSearchItems(data);
+        });
+      })
+      .catch(function(e){
+        /* API 本身回的錯誤（金鑰、配額等）直接呈現；連線層失敗才走備援通道 */
+        if(e && e.message && !/failed to fetch|network|load failed/i.test(e.message)) throw e;
+        return ytApiSearchJsonp(q);
+      });
+  }
+  function renderResults(){
+    var list=$("resultList");
+    $("tabOrig").textContent="原唱版（"+resultSets.orig.length+"）";
+    $("tabKara").textContent="伴奏版（"+resultSets.kara.length+"）";
+    $("tabOrig").classList.toggle("on",activeTab==="orig");
+    $("tabKara").classList.toggle("on",activeTab==="kara");
+    list.innerHTML="";
+    var items=resultSets[activeTab];
+    if(!items.length){
+      var empty=document.createElement("p");
+      empty.className="empty-note";
+      empty.textContent=activeTab==="kara"
+        ? "找不到伴奏版，換個歌名寫法再試，或用下方入口到 YouTube 找。"
+        : "找不到原唱版，換個歌名寫法再試，或用下方入口到 YouTube 找。";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(function(item){
+      var card=document.createElement("article");
+      card.className="result-card";
+      var playingId = activeTab==="kara" ? current.karaId : current.origId;
+      if(version===activeTab && playingId===item.id && current.searchBase===searchBase)
+        card.classList.add("playing");
+      if(item.thumb){
+        var img=document.createElement("img");
+        img.src=item.thumb; img.alt=item.title+" 影片縮圖"; img.loading="lazy";
+        card.appendChild(img);
+      }
+      var body=document.createElement("div"); body.className="result-body";
+      var h=document.createElement("h4"); h.textContent=item.title; body.appendChild(h);
+      var meta=document.createElement("p"); meta.className="r-meta";
+      meta.textContent=item.channel+(item.year?" · "+item.year:"");
+      body.appendChild(meta);
+      var actions=document.createElement("div"); actions.className="result-actions";
+      var play=document.createElement("button"); play.type="button"; play.className="r-play";
+      play.textContent="▶ 播放此版";
+      play.addEventListener("click",function(){ playResult(item,activeTab,true); });
+      var add=document.createElement("button"); add.type="button"; add.className="r-add";
+      add.textContent="＋ 加入歌單";
+      add.addEventListener("click",function(){
+        queue.push({
+          title:(lastParse&&(lastParse.title||lastParse.cleaned))||item.title,
+          artist:(lastParse&&lastParse.artist)||item.channel,
+          origId:activeTab==="orig"?item.id:(resultSets.orig.length?resultSets.orig[0].id:null),
+          karaId:activeTab==="kara"?item.id:(resultSets.kara.length?resultSets.kara[0].id:null),
+          libIndex:-1, version:activeTab, searchBase:searchBase
+        });
+        renderQueue();
+        flashStatus("已加入歌單（目前 "+queue.length+" 首），唱完自動接播。");
+      });
+      var open=document.createElement("a"); open.className="r-open";
+      open.href="https://www.youtube.com/watch?v="+item.id;
+      open.target="_blank"; open.rel="noopener"; open.textContent="YouTube ↗";
+      actions.appendChild(play); actions.appendChild(add); actions.appendChild(open);
+      body.appendChild(actions);
+      card.appendChild(body);
+      list.appendChild(card);
+    });
+  }
+  $("retrySearch").addEventListener("click",function(){
+    if(lastParse && apiKey) searchYouTube(lastParse,{});
+  });
+  $("tabOrig").addEventListener("click",function(){ activeTab="orig"; renderResults(); });
+  $("tabKara").addEventListener("click",function(){ activeTab="kara"; renderResults(); });
+
+  function searchYouTube(p, opts){
+    opts=opts||{};
+    var seq=++searchSeq;
+    var base=((p.artist?p.artist+" ":"")+(p.title||p.cleaned)).trim();
+    searchBase=base;
+    activeTab=p.version;
+    resultSets={orig:[],kara:[]};
+    $("ytResults").hidden=true;
+    $("searchCards").hidden=true;
+    $("retryRow").hidden=true;
+    $("searchLoading").hidden=false;
+    $("resultsTitle").textContent="即時搜尋結果：《"+(p.title||base)+"》";
+    flashStatus("正在向 YouTube 搜尋「"+base+"」的原唱版與伴奏版…");
+    var isCjk=/[一-鿿぀-ヿ가-힯]/.test(base);
+    var origQ=base+(isCjk?" 官方 MV":" official music video");
+    var karaQ=base+" karaoke 伴奏 instrumental";
+    return Promise.allSettled([ytApiSearch(origQ), ytApiSearch(karaQ)])
+      .then(function(settled){
+        if(seq!==searchSeq) return;
+        $("searchLoading").hidden=true;
+        var errors=[];
+        if(settled[0].status==="fulfilled") resultSets.orig=settled[0].value;
+        else errors.push(settled[0].reason);
+        if(settled[1].status==="fulfilled") resultSets.kara=settled[1].value;
+        else errors.push(settled[1].reason);
+        var total=resultSets.orig.length+resultSets.kara.length;
+        if(!total){
+          $("ytResults").hidden=true;
+          $("searchCards").hidden=false;
+          $("retryRow").hidden=!errors.length;
+          var msg=errors.length ? friendlyError(errors[0]) : "YouTube 找不到符合的影片，換個歌名寫法再試。";
+          flashStatus(msg);
+          if(p.hit && !errors.length){
+            playSong(p.hit,p.hitIdx,p.version);
+          }else if(p.hit){
+            flashStatus(msg+" 已改播精選歌單版本。");
+            playSong(p.hit,p.hitIdx,"orig");
+          }
+          return;
+        }
+        $("ytResults").hidden=false;
+        $("resultsMeta").textContent="YouTube Data API · 原唱 "+resultSets.orig.length+" 支 · 伴奏 "+resultSets.kara.length+" 支";
+        var note=$("resultNote");
+        if(errors.length){
+          note.textContent="其中一版搜尋失敗："+friendlyError(errors[0]);
+          note.className="result-note err";
+          $("searchCards").hidden=false;
+        }else{
+          note.textContent="點「播放此版」立即練唱；原唱與伴奏會自動配對，可用播放器上方的版本切換。";
+          note.className="result-note";
+        }
+        renderResults();
+        var want=opts.autoplay||p.version;
+        var first=resultSets[want].length?resultSets[want][0]
+          :(resultSets.orig.length?resultSets.orig[0]:resultSets.kara[0]);
+        var firstVer=resultSets[want].length?want:(resultSets.orig.length?"orig":"kara");
+        if(first){
+          playResult(first,firstVer,true);
+          flashStatus("已為你點播《"+(p.title||base)+"》"+(firstVer==="kara"?"伴奏版":"原唱版")+"，其他版本在搜尋結果裡可換。");
+        }
+      })
+      .catch(function(){
+        if(seq!==searchSeq) return;
+        $("searchLoading").hidden=true;
+        $("searchCards").hidden=false;
+        $("retryRow").hidden=false;
+        flashStatus(friendlyError(new Error("連不上 YouTube API")));
+      });
+  }
+
+  /* ---------- API 金鑰設定 ---------- */
+  var API_KEY_STORE = "karaoke-yt-api-key";
+  function storeRead(){
+    try{ return window.localStorage.getItem(API_KEY_STORE) || ""; }catch(_){ return ""; }
+  }
+  function storeWrite(val){
+    try{ window.localStorage.setItem(API_KEY_STORE, val); return true; }catch(_){ return false; }
+  }
+  function storeRemove(){
+    try{ window.localStorage.removeItem(API_KEY_STORE); }catch(_){}
+  }
+  function updateApiStateUI(){
+    var state=$("apiState");
+    if(apiKey){
+      state.textContent="已設定（…"+apiKey.slice(-4)+"）"+(apiKeyRemembered?" · 已記住在此裝置":" · 僅本次開啟");
+      state.classList.add("on");
+    }else{
+      state.textContent="尚未設定 API 金鑰";
+      state.classList.remove("on");
+    }
+    $("apiClear").hidden=!apiKey;
+    $("apiRemember").checked=apiKeyRemembered;
+    if($("apiForm").hidden) $("apiToggle").textContent=apiKey?"修改金鑰":"設定金鑰";
+  }
+  /* 開啟頁面時，若這台裝置先前記住了金鑰，自動帶入 */
+  (function restoreApiKey(){
+    var saved=storeRead();
+    if(saved && saved.length>=20){
+      apiKey=saved;
+      apiKeyRemembered=true;
+    }else if(saved){
+      storeRemove();
+    }
+    updateApiStateUI();
+  })();
+  function setApiFormOpen(open){
+    $("apiForm").hidden=!open;
+    $("apiToggle").setAttribute("aria-expanded",open?"true":"false");
+    $("apiToggle").textContent=open?"收起設定":(apiKey?"修改金鑰":"設定金鑰");
+    if(open) $("apiKeyInput").focus({preventScroll:true});
+  }
+  $("apiToggle").addEventListener("click",function(){
+    setApiFormOpen($("apiForm").hidden);
+  });
+  $("apiForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var val=$("apiKeyInput").value.trim();
+    var msg=$("apiMsg");
+    if(val.length<20){
+      msg.textContent="金鑰看起來太短，請貼上完整的 YouTube Data API v3 金鑰。";
+      msg.className="api-msg err";
+      return;
+    }
+    apiKey=val;
+    $("apiKeyInput").value="";
+    if($("apiRemember").checked){
+      apiKeyRemembered=storeWrite(val);
+      msg.textContent=apiKeyRemembered
+        ? "金鑰已套用，並記住在這台裝置的瀏覽器，下次開啟自動帶入。"
+        : "金鑰已套用，但這個瀏覽器不允許儲存（可能是無痕模式），只保留在本次開啟的頁面。";
+    }else{
+      apiKeyRemembered=false;
+      storeRemove();
+      msg.textContent="金鑰已套用，只保留在本次開啟的頁面。";
+    }
+    msg.className="api-msg";
+    updateApiStateUI();
+    setApiFormOpen(false);
+    if(lastParse){
+      showParse(lastParse);
+      switchTab("results");
+      searchYouTube(lastParse,{});
+    }else{
+      flashStatus("YouTube 即時搜尋已啟用，說出或輸入任意歌名即可搜尋。");
+      $("queryInput").focus({preventScroll:true});
+    }
+  });
+  $("apiClear").addEventListener("click",function(){
+    apiKey="";
+    apiKeyRemembered=false;
+    storeRemove();
+    $("apiKeyInput").value="";
+    updateApiStateUI();
+    $("apiMsg").textContent="金鑰已清除，這台裝置瀏覽器裡儲存的金鑰也已刪除。";
+    $("apiMsg").className="api-msg";
+    setApiFormOpen(true);
+  });
+  /* 金鑰已套用時，勾選／取消勾選立即生效，不必重新貼上 */
+  $("apiRemember").addEventListener("change",function(){
+    var msg=$("apiMsg");
+    if(!apiKey){
+      msg.textContent=this.checked
+        ? "貼上金鑰並按「套用金鑰」後，會記住在這台裝置的瀏覽器。"
+        : "";
+      msg.className="api-msg";
+      return;
+    }
+    if(this.checked){
+      apiKeyRemembered=storeWrite(apiKey);
+      msg.textContent=apiKeyRemembered
+        ? "已記住金鑰，只存在這台裝置的瀏覽器，下次開啟自動帶入。"
+        : "這個瀏覽器不允許儲存（可能是無痕模式），金鑰只保留在本次開啟的頁面。";
+    }else{
+      apiKeyRemembered=false;
+      storeRemove();
+      msg.textContent="已取消記住：這台裝置儲存的金鑰已刪除，本次開啟仍可繼續搜尋。";
+    }
+    msg.className="api-msg";
+    updateApiStateUI();
+  });
+
+  function handleQuery(raw){
+    var p=parseQuery(raw);
+    if(!p.cleaned){ flashStatus("沒聽清楚歌名，再說一次，或直接打字輸入。"); return; }
+    lastParse=p;
+    showParse(p);
+    switchTab("results");
+    if(apiKey){
+      searchYouTube(p,{});
+    }else if(p.hit){
+      playSong(p.hit,p.hitIdx,p.version);
+      flashStatus("已為你點播："+p.artist+"《"+p.title+"》"+(p.version==="kara"?"（伴奏版）":"（原唱版）"));
+      scrollToPlayer();
+    }else{
+      flashStatus("精選歌單裡沒有這首。到「設定」填 YouTube API 金鑰即可即時搜尋任意歌曲，或先用「搜尋結果」裡的入口到 YouTube 找。");
+      switchTab("settings");
+      setApiFormOpen(true);
+    }
+  }
+
+  $("searchForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    handleQuery($("queryInput").value);
+  });
+  document.querySelectorAll(".ex-chip").forEach(function(ch){
+    ch.addEventListener("click",function(){
+      $("queryInput").value=ch.getAttribute("data-q");
+      handleQuery(ch.getAttribute("data-q"));
+    });
+  });
+
+  /* ---------- 語音輸入 ---------- */
+  var statusEl=$("voiceStatus");
+  function flashStatus(msg){ statusEl.textContent=msg; }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recog=null, listening=false;
+  $("micBtn").addEventListener("click", function(){
+    if(!SR){
+      flashStatus("這個瀏覽器不支援語音辨識（iPhone Safari 常見），請改用打字點歌，或用 Chrome 開啟。");
+      $("queryInput").focus();
+      return;
+    }
+    if(listening){ recog.stop(); return; }
+    recog=new SR();
+    recog.lang="zh-TW";
+    recog.interimResults=true;
+    recog.maxAlternatives=1;
+    recog.onstart=function(){
+      listening=true; $("micBtn").classList.add("listening");
+      statusEl.innerHTML="<b>聆聽中…</b>請說出歌名，例如「我想唱周杰倫的晴天」";
+    };
+    recog.onresult=function(e){
+      var interim="", finalText="";
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal) finalText+=e.results[i][0].transcript;
+        else interim+=e.results[i][0].transcript;
+      }
+      if(interim) statusEl.innerHTML="<b>聆聽中…</b>"+interim.replace(/</g,"&lt;");
+      if(finalText){
+        $("queryInput").value=finalText;
+        handleQuery(finalText);
+      }
+    };
+    recog.onerror=function(e){
+      if(e.error==="not-allowed"||e.error==="service-not-allowed")
+        flashStatus("麥克風權限被拒絕，請在瀏覽器設定允許麥克風，或改用打字點歌。");
+      else if(e.error==="no-speech")
+        flashStatus("沒有聽到聲音，再按一次麥克風試試。");
+      else
+        flashStatus("語音辨識發生問題（"+e.error+"），可以改用打字點歌。");
+    };
+    recog.onend=function(){
+      listening=false; $("micBtn").classList.remove("listening");
+    };
+    try{ recog.start(); }catch(_){ flashStatus("語音辨識啟動失敗，請改用打字點歌。"); }
+  });
+
+  /* ---------- 初始 ---------- */
+  loadVideo(current.origId,0,false);
+  setNowUI(); renderQueue(); abUI();
+  if(!SR) flashStatus("提示：此瀏覽器不支援語音辨識，可打字點歌；用 Chrome 開啟即可語音點歌。");
+})();
+</script>
+</body>
+</html>
