@@ -342,7 +342,7 @@
 <div class="wrap">
   <div class="main">
     <section class="panel player-panel" aria-label="播放器">
-      <div class="stage"><iframe id="ytFrame" title="YouTube 播放器" src="https://www.youtube.com/embed/DYptgVvkVLQ?enablejsapi=1&amp;rel=0&amp;playsinline=1" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="stage"><iframe id="ytFrame" title="YouTube 播放器" src="https://www.youtube.com/embed/DYptgVvkVLQ?enablejsapi=1&amp;rel=0&amp;playsinline=1&amp;fs=0" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen 'none'" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       <div class="kara-hint" id="playerHint" role="status">影片區若一直空白，可能是目前的預覽畫面擋下 YouTube 嵌入播放。請點 <a class="yt-open-link" href="https://www.youtube.com/watch?v=DYptgVvkVLQ" target="_blank" rel="noopener">在 YouTube 開啟這支影片 ↗</a> 觀看，或按下方「▶ 播放」重新載入。</div>
       <div class="now">
         <div>
@@ -556,7 +556,7 @@
   var playerReady = false;
   var loadSeq = 0;
   function loadVideo(videoId, startAt, autoplay){
-    var src = "https://www.youtube.com/embed/"+videoId+"?enablejsapi=1&rel=0&playsinline=1";
+    var src = "https://www.youtube.com/embed/"+videoId+"?enablejsapi=1&rel=0&playsinline=1&fs=0";
     if(autoplay) src += "&autoplay=1";
     if(startAt && startAt>1) src += "&start="+Math.floor(startAt);
     currentVideoId = videoId;
